@@ -1,0 +1,2 @@
+yt-dlp[default]>=2026.12.12
+flask>=3.1

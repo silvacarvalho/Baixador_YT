@@ -1,0 +1,1435 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Baixador do YouTube</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%235b4fe0'/%3E%3Cpath d='M16 7v13m0 0-5.5-5.5M16 20l5.5-5.5M9 25h14' stroke='white' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #f4f4f8; --surface: #ffffff; --surface-2: #f2f2f7; --surface-3: #e8e8f0;
+    --border: #e3e3eb; --border-strong: #cfcfdb; --seg-on: #ffffff;
+    --text: #17171f; --muted: #62627a; --faint: #9898a8;
+    --accent: #5b4fe0; --accent-hover: #4b3fd2; --accent-ink: #ffffff; --accent-soft: #eeecfd; --accent-line: #cdc8f7;
+    --ok: #17854a; --ok-soft: #e2f4e9; --err: #c8343a; --err-soft: #fcebeb; --warn: #8a5a00; --warn-soft: #fdf3dc;
+    --radius: 16px;
+    --shadow-sm: 0 1px 2px rgba(20, 20, 40, .05);
+    --shadow: 0 1px 2px rgba(20, 20, 40, .04), 0 10px 30px -12px rgba(20, 20, 40, .12);
+    --shadow-lg: 0 30px 70px -20px rgba(20, 20, 40, .45);
+    --glow: rgba(91, 79, 224, .13);
+    --display: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, sans-serif;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0e0e13; --surface: #17171e; --surface-2: #1f1f28; --surface-3: #2a2a35;
+      --border: #2a2a35; --border-strong: #3c3c4a; --seg-on: #30303d;
+      --text: #f1f1f6; --muted: #a4a4b6; --faint: #6f6f80;
+      --accent: #8d84ff; --accent-hover: #a39cff; --accent-ink: #13102b; --accent-soft: #24213f; --accent-line: #433d82;
+      --ok: #4fc47f; --ok-soft: #13301f; --err: #ff7b80; --err-soft: #3a1b1e; --warn: #f2c66b; --warn-soft: #362b11;
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, .4);
+      --shadow: 0 1px 2px rgba(0, 0, 0, .35), 0 12px 32px -14px rgba(0, 0, 0, .6);
+      --shadow-lg: 0 30px 70px -20px rgba(0, 0, 0, .8);
+      --glow: rgba(141, 132, 255, .10);
+      color-scheme: dark;
+    }
+  }
+
+  /* base */
+  * { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+  html, body { margin: 0; }
+  body {
+    background:
+      radial-gradient(900px 520px at 6% -12%, var(--glow), transparent 70%),
+      radial-gradient(760px 460px at 102% -6%, var(--glow), transparent 70%),
+      var(--bg);
+    background-attachment: fixed;
+    color: var(--text);
+    font: 14.5px/1.45 "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  [hidden] { display: none !important; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+  input[type="checkbox"] { width: 17px; height: 17px; margin: 0; flex: none; accent-color: var(--accent); cursor: pointer; }
+  input[type="checkbox"]:disabled { cursor: default; }
+  kbd { font: 600 11px/1 Consolas, ui-monospace, monospace; padding: 2px 6px; border: 1px solid var(--border-strong); border-bottom-width: 2px; border-radius: 5px; background: var(--surface); color: var(--muted); white-space: nowrap; }
+  .spinner { width: 16px; height: 16px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: spin .7s linear infinite; flex: none; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* estrutura (telas pequenas: a página rola normalmente) */
+  .app { max-width: 1040px; margin: 0 auto; padding: 18px 20px 28px; display: flex; flex-direction: column; gap: 14px; }
+  .main { display: flex; flex-direction: column; gap: 16px; }
+  .work { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  .stage { position: relative; display: flex; flex-direction: column; min-width: 0; }
+  .card, .panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+
+  /* topo */
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 12px 16px; flex-wrap: wrap; }
+  .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .logo {
+    width: 40px; height: 40px; border-radius: 12px; flex: none; display: grid; place-items: center; color: #fff;
+    background: linear-gradient(140deg, color-mix(in srgb, var(--accent) 72%, #fff), var(--accent) 60%);
+    box-shadow: 0 8px 18px -8px var(--accent);
+  }
+  .brand h1 { font: 700 18px/1.15 var(--display); letter-spacing: -.015em; margin: 0; }
+  .brand p { margin: 1px 0 0; color: var(--muted); font-size: 12.5px; }
+  .folder { display: flex; align-items: center; gap: 2px; min-width: 0; max-width: 100%; background: var(--surface); border: 1px solid var(--border); border-radius: 999px; padding: 4px 4px 4px 14px; box-shadow: var(--shadow-sm); }
+  .folder > svg { color: var(--accent); flex: none; margin-right: 7px; }
+  .folder-label { font-size: 12.5px; color: var(--muted); white-space: nowrap; margin-right: 5px; }
+  .folder-path { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 280px; min-width: 0; margin-right: 6px; }
+  .folder-sep { width: 1px; height: 18px; background: var(--border); flex: none; }
+  .pill { border: 0; background: transparent; border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 650; color: var(--accent); white-space: nowrap; }
+  .pill:hover { background: var(--accent-soft); }
+
+  .banners { display: flex; flex-direction: column; gap: 8px; }
+  .banners:empty { display: none; }
+  .banner { border-radius: 12px; padding: 10px 14px; font-size: 13.5px; background: var(--warn-soft); color: var(--warn); border: 1px solid color-mix(in srgb, var(--warn) 22%, transparent); }
+  .banner code { font-family: Consolas, ui-monospace, monospace; font-size: 12.5px; }
+  .banner.err { background: var(--err-soft); color: var(--err); border-color: color-mix(in srgb, var(--err) 28%, transparent); }
+
+  /* botões */
+  .btn {
+    height: 48px; padding: 0 18px; border-radius: 12px; border: 1.5px solid var(--border); background: var(--surface);
+    font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 8px; white-space: nowrap;
+    transition: background .15s, border-color .15s, box-shadow .15s, transform .06s;
+  }
+  .btn:not(:disabled):hover { background: var(--surface-2); border-color: var(--border-strong); }
+  .btn:not(:disabled):active { transform: translateY(1px); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); box-shadow: 0 8px 18px -10px var(--accent); }
+  .btn.primary:not(:disabled):hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+  .btn:disabled { opacity: .55; cursor: default; box-shadow: none; }
+  .btn.small { height: 34px; padding: 0 12px; font-size: 13px; border-radius: 10px; }
+  .btn.ghost { border-color: transparent; background: transparent; color: var(--muted); }
+  .btn.ghost:not(:disabled):hover { background: var(--surface-2); border-color: transparent; color: var(--text); }
+  .btn.big { width: 100%; height: 52px; font-size: 15.5px; border-radius: 13px; }
+  .icon-btn { width: 34px; height: 34px; border: 0; border-radius: 9px; background: transparent; color: var(--muted); display: grid; place-items: center; flex: none; }
+  .icon-btn:hover { background: var(--surface-2); color: var(--text); }
+  .icon-btn:disabled { opacity: .5; cursor: default; }
+  .icon-btn.go { color: var(--accent); }
+  .link { border: 0; background: none; color: var(--accent); font-weight: 650; font-size: 13px; padding: 4px 6px; border-radius: 6px; }
+  .link:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+
+  /* busca */
+  .search { padding: 16px 18px 12px; }
+  .input-row { display: flex; gap: 8px; }
+  .field { flex: 1; position: relative; min-width: 0; }
+  .field > svg { position: absolute; left: 15px; top: 50%; transform: translateY(-50%); color: var(--faint); pointer-events: none; transition: color .15s; }
+  .field input {
+    width: 100%; height: 48px; padding: 0 14px 0 44px; border-radius: 12px; border: 1.5px solid var(--border);
+    background: var(--surface-2); outline: none; font-size: 15px; transition: border-color .15s, background .15s, box-shadow .15s;
+  }
+  .field input::placeholder { color: var(--faint); }
+  .field input:focus { border-color: var(--accent); background: var(--surface); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 15%, transparent); }
+  .field input:focus-visible { outline: none; }
+  .field:focus-within > svg { color: var(--accent); }
+  #fetchBtn { min-width: 120px; }
+  .search-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px 14px; margin-top: 10px; }
+  .hint { margin: 0; flex: 1; min-width: 0; font-size: 13px; color: var(--muted); }
+  .hint.error { color: var(--err); font-weight: 500; }
+
+  /* área central: boas-vindas, prévia e opções */
+  .welcome { display: flex; flex-direction: column; padding: 28px 24px; text-align: center; min-width: 0; }
+  .welcome-inner { margin: auto; max-width: 640px; }
+  .welcome-icon { width: 60px; height: 60px; border-radius: 18px; margin: 0 auto 16px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); }
+  .welcome h2 { font: 650 22px/1.25 var(--display); letter-spacing: -.015em; margin: 0 0 8px; }
+  .welcome-inner > p { margin: 0 auto; color: var(--muted); max-width: 500px; }
+  .steps { list-style: none; padding: 0; margin: 24px 0 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; text-align: left; }
+  .steps li { border: 1px solid var(--border); background: var(--surface-2); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 2px; }
+  .step-n { width: 24px; height: 24px; border-radius: 8px; background: var(--accent); color: var(--accent-ink); font-weight: 700; font-size: 12.5px; display: grid; place-items: center; margin-bottom: 8px; }
+  .steps b { font-size: 14px; }
+  .step-d { font-size: 12.5px; color: var(--muted); }
+  .welcome-inner > p.welcome-drop { margin-top: 18px; max-width: none; font-size: 13px; display: flex; align-items: center; justify-content: center; gap: 8px; }
+  .welcome-drop svg { color: var(--faint); flex: none; }
+
+  .media { display: grid; gap: 16px; min-width: 0; }
+
+  .source { padding: 14px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  .preview { display: flex; flex-direction: column; gap: 12px; flex: none; min-width: 0; }
+  .thumb { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: var(--surface-2); flex: none; isolation: isolate; }
+  .thumb img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+  .thumb .thumb-bg { left: -30px; top: -30px; width: calc(100% + 60px); height: calc(100% + 60px); filter: blur(28px) saturate(1.3); opacity: .7; }
+  .thumb #thumb { object-fit: contain; z-index: 1; }
+  .badge-dur { position: absolute; right: 8px; bottom: 8px; z-index: 2; background: rgba(0, 0, 0, .78); color: #fff; font-size: 12px; font-weight: 600; padding: 2px 7px; border-radius: 6px; font-variant-numeric: tabular-nums; }
+  .preview-info { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
+  .preview-text { flex: 1; min-width: 0; }
+  .preview h2 { font: 650 17px/1.3 var(--display); letter-spacing: -.01em; margin: 1px 0 4px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+  .meta { margin: 0; color: var(--muted); font-size: 13.5px; }
+  .pl-hint { margin: 10px 0 0; padding: 7px 8px 7px 12px; border-radius: 10px; background: var(--accent-soft); font-size: 13px; display: flex; align-items: center; justify-content: space-between; gap: 4px 8px; flex-wrap: wrap; }
+
+  .media[data-mode="list"] .preview { flex-direction: row; align-items: center; }
+  .media[data-mode="list"] .thumb { width: 124px; }
+  .media[data-mode="list"] .thumb-bg { display: none; }
+  .media[data-mode="list"] .thumb #thumb { object-fit: cover; }
+  .media[data-mode="list"] .preview-info { flex: 1; align-items: center; }
+  .media[data-mode="list"] .preview h2 { font-size: 16px; }
+  .media[data-mode="list"] .badge-dur { right: 5px; bottom: 5px; font-size: 10.5px; padding: 1px 5px; border-radius: 5px; }
+
+  /* seleção de vídeos (playlist ou lista) */
+  .picker { border: 1px solid var(--border); border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
+  .picker-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px 10px; padding: 8px 10px 8px 12px; background: var(--surface-2); border-bottom: 1px solid var(--border); flex-wrap: wrap; flex: none; }
+  .check-all { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 13.5px; cursor: pointer; user-select: none; }
+  .pick-search { position: relative; flex: 1 1 170px; max-width: 270px; }
+  .pick-search svg { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--faint); pointer-events: none; }
+  .pick-search input { width: 100%; height: 34px; border-radius: 9px; border: 1.5px solid var(--border); background: var(--surface); padding: 0 10px 0 32px; outline: none; font-size: 13.5px; }
+  .pick-search input:focus { border-color: var(--accent); }
+  .pick-list { list-style: none; margin: 0; padding: 4px; max-height: 360px; overflow: auto; }
+  .pick label { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 9px; cursor: pointer; user-select: none; }
+  .pick label:hover { background: var(--surface-2); }
+  .pick:has(input:checked) label { background: color-mix(in srgb, var(--accent-soft) 55%, transparent); }
+  .pick:has(input:checked) label:hover { background: var(--accent-soft); }
+  .pick-n { width: 2.4em; text-align: right; font-size: 12px; color: var(--faint); font-variant-numeric: tabular-nums; flex: none; }
+  .pick-thumb { width: 64px; aspect-ratio: 16 / 9; border-radius: 6px; overflow: hidden; background: var(--surface-2); flex: none; }
+  .pick-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .pick-text { min-width: 0; display: flex; flex-direction: column; }
+  .pick-title { font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pick-meta { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pick.bad label { cursor: default; background: transparent; }
+  .pick.bad .pick-title, .pick.bad .pick-thumb { opacity: .55; }
+  .pick.bad .pick-meta { color: var(--err); }
+  .pick-empty { margin: 0; padding: 18px; text-align: center; color: var(--faint); font-size: 13px; }
+  .pick-foot { margin: 0; padding: 7px 12px; font-size: 12px; color: var(--faint); border-top: 1px solid var(--border); flex: none; }
+
+  /* formato e qualidade */
+  .options-panel { display: flex; flex-direction: column; min-width: 0; }
+  .opts-scroll { padding: 16px 18px 14px; }
+  .opts-foot { padding: 14px 18px 18px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 12px; flex: none; }
+  .section-label { font-size: 11.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--faint); margin: 0 0 8px; }
+  .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; background: var(--surface-2); border: 1px solid var(--border); padding: 4px; border-radius: 12px; margin: 0 0 18px; }
+  .tab { border: 0; background: transparent; height: 40px; border-radius: 9px; font-weight: 650; color: var(--muted); display: flex; align-items: center; justify-content: center; gap: 7px; transition: background .15s, color .15s, box-shadow .15s; min-width: 0; }
+  .tab:hover { color: var(--text); }
+  .tab[aria-selected="true"] { background: var(--seg-on); color: var(--text); box-shadow: 0 1px 2px rgba(0, 0, 0, .06), 0 3px 10px -3px rgba(0, 0, 0, .14); }
+  .tab[aria-selected="true"] svg { color: var(--accent); }
+  .tab small { font-weight: 500; color: var(--faint); font-size: 12px; }
+  .options { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 12px 8px; }
+  .options > .note { grid-column: 1 / -1; margin: 0; }
+  .opt { position: relative; display: flex; flex-direction: column; gap: 1px; padding: 10px 12px; border: 1.5px solid var(--border); border-radius: 12px; background: var(--surface); cursor: pointer; transition: border-color .12s, background .12s; min-width: 0; }
+  .opt:hover { border-color: var(--border-strong); background: var(--surface-2); }
+  .opt input { position: absolute; opacity: 0; pointer-events: none; }
+  .opt:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+  .opt:has(input:checked) .opt-main { color: var(--accent); }
+  .opt:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .opt-main { font-weight: 700; font-size: 15px; display: flex; align-items: baseline; gap: 5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .opt-main small { font-size: 10.5px; font-weight: 700; color: var(--accent); }
+  .opt-tag { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .opt-size { font-size: 11.5px; color: var(--faint); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .opt .rec { position: absolute; top: -9px; right: 8px; font-size: 9.5px; font-weight: 750; letter-spacing: .05em; text-transform: uppercase; line-height: 1; padding: 3px 6px; border-radius: 99px; background: var(--accent); color: var(--accent-ink); }
+  .note { font-size: 12.5px; color: var(--muted); margin: 14px 0 0; }
+
+  .subfolder { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; font-size: 13.5px; }
+  .subfolder label { display: flex; align-items: center; gap: 8px; cursor: pointer; user-select: none; font-weight: 600; white-space: nowrap; }
+  .subfolder input[type="text"] { flex: 1 1 160px; min-width: 0; height: 36px; border-radius: 9px; border: 1.5px solid var(--border); background: var(--surface-2); padding: 0 10px; outline: none; }
+  .subfolder input[type="text"]:focus { border-color: var(--accent); background: var(--surface); }
+  .subfolder input[type="text"]:disabled { display: none; }
+
+  /* carregando */
+  .busy-layer { position: absolute; inset: 0; z-index: 5; display: none; place-items: center; padding: 20px; border-radius: var(--radius); background: color-mix(in srgb, var(--bg) 55%, transparent); backdrop-filter: blur(3px); }
+  .stage.busy .busy-layer { display: grid; }
+  .busy-pill { display: inline-flex; align-items: center; gap: 10px; padding: 12px 18px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow); font-weight: 600; font-size: 14px; max-width: 100%; }
+  .busy-pill .spinner { color: var(--accent); }
+
+  /* fila de downloads */
+  .queue { display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
+  .queue-head { padding: 16px 18px 12px; display: flex; flex-direction: column; gap: 8px; border-bottom: 1px solid var(--border); flex: none; }
+  .queue-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .queue-top h2 { margin: 0; font: 650 16px/1.2 var(--display); letter-spacing: -.01em; }
+  .par { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--muted); white-space: nowrap; cursor: pointer; }
+  .par select { font-size: 13px; font-weight: 650; color: var(--text); background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 4px 6px; cursor: pointer; }
+  .par select:hover { border-color: var(--accent); }
+  .par select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .queue-sum { font-size: 12.5px; color: var(--muted); }
+  .queue-sum:empty { display: none; }
+  .overall { display: flex; align-items: center; gap: 10px; }
+  .overall .bar { flex: 1; margin: 0; height: 6px; }
+  .overall-pct { font-size: 12px; font-weight: 650; color: var(--muted); font-variant-numeric: tabular-nums; min-width: 3em; text-align: right; }
+  .queue-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+  .queue-actions:not(:has(> :not([hidden]))) { display: none; }
+  .chip-btn { height: 30px; padding: 0 11px; border-radius: 99px; border: 1px solid var(--border); background: var(--surface); font-size: 12.5px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .chip-btn:hover { background: var(--surface-2); border-color: var(--border-strong); }
+  .chip-btn svg { color: var(--muted); }
+  .chip-btn.danger { color: var(--err); }
+  .chip-btn.danger svg { color: currentColor; }
+  .chip-btn.danger:hover { background: var(--err-soft); border-color: color-mix(in srgb, var(--err) 30%, transparent); }
+  .par-warn { margin: 0; font-size: 12.5px; color: var(--warn); background: var(--warn-soft); border-radius: 9px; padding: 7px 10px; }
+  .queue-body { padding: 8px; max-height: 560px; overflow: auto; display: flex; flex-direction: column; }
+  .jobs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; flex: none; }
+  .job { display: flex; gap: 11px; align-items: center; padding: 8px; border-radius: 12px; transition: background .15s; }
+  .job:hover { background: var(--surface-2); }
+  .job[data-status="downloading"], .job[data-status="processing"] { background: color-mix(in srgb, var(--accent-soft) 60%, transparent); }
+  .job-thumb { position: relative; width: 68px; aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden; background: var(--surface-2); flex: none; }
+  .job-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .job[data-status="done"] .job-thumb::after, .job[data-status="error"] .job-thumb::after {
+    content: ""; position: absolute; right: 3px; bottom: 3px; width: 16px; height: 16px; border-radius: 50%;
+    background: var(--ok) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / 10px no-repeat;
+  }
+  .job[data-status="error"] .job-thumb::after {
+    background: var(--err) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round'%3E%3Cpath d='M12 6v7M12 18h.01'/%3E%3C/svg%3E") center / 10px no-repeat;
+  }
+  .job[data-status="cancelled"] .job-thumb { opacity: .5; }
+  .job-body { flex: 1; min-width: 0; }
+  .job-title { font-weight: 600; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .job-line { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); margin-top: 3px; min-width: 0; }
+  .job-q { white-space: nowrap; }
+  .job-status { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; min-width: 0; }
+  .job[data-status="error"] .job-line { flex-wrap: wrap; row-gap: 3px; }
+  .job[data-status="error"] .job-line > [aria-hidden="true"] { display: none; }
+  .job[data-status="error"] .job-status { color: var(--err); white-space: normal; flex-basis: 100%; line-height: 1.4; }
+  .job[data-status="done"] .job-status { color: var(--ok); }
+  .fmt { font-size: 10px; font-weight: 800; letter-spacing: .04em; padding: 1px 6px; border-radius: 5px; background: var(--accent-soft); color: var(--accent); flex: none; }
+  .fmt.mp4 { background: var(--surface-3); color: var(--text); }
+  .bar { height: 4px; border-radius: 99px; background: var(--surface-3); overflow: hidden; }
+  .bar span { display: block; height: 100%; width: 0; background: var(--accent); border-radius: inherit; transition: width .5s ease; }
+  .job-progress { display: flex; align-items: center; gap: 8px; margin-top: 7px; min-width: 0; }
+  .job-progress .bar { flex: 1; min-width: 40px; }
+  .job-pct { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 72%; font-variant-numeric: tabular-nums; }
+  .job-pct:empty { display: none; }
+  .job:not([data-status="downloading"]):not([data-status="processing"]):not([data-status="queued"]) .job-progress { display: none; }
+  .job[data-status="processing"] .bar span {
+    background: repeating-linear-gradient(-45deg, var(--accent) 0 8px, var(--accent-hover) 8px 16px);
+    background-size: 22px 22px; animation: stripes .6s linear infinite;
+  }
+  @keyframes stripes { to { background-position: 22px 0; } }
+  .job-actions { display: flex; gap: 0; flex: none; }
+  .job-actions .icon-btn { width: 32px; height: 32px; }
+  .empty { margin: 0; padding: 36px 16px; text-align: center; color: var(--faint); font-size: 13px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
+  .empty-icon { width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; background: var(--surface-2); color: var(--faint); margin-bottom: 8px; }
+  .empty b { color: var(--muted); font-size: 14px; }
+  .queue-foot { padding: 9px 16px; font-size: 11.5px; color: var(--faint); border-top: 1px solid var(--border); text-align: center; flex: none; }
+
+  /* aviso de pasta bloqueada (janela sobre a tela) */
+  .overlay { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 20px; background: rgba(12, 12, 22, .5); backdrop-filter: blur(4px); animation: fade .15s ease-out; }
+  .alert { position: relative; width: min(640px, 100%); max-height: calc(100vh - 40px); overflow: auto; background: var(--surface); border: 1px solid var(--border); border-top: 4px solid var(--err); border-radius: 18px; box-shadow: var(--shadow-lg); padding: 22px 56px 20px 24px; font-size: 14px; animation: pop .18s ease-out; }
+  .alert h4 { margin: 0 0 8px; font: 650 17px/1.3 var(--display); color: var(--err); }
+  .alert p { margin: 8px 0; }
+  .alert ol { margin: 10px 0 4px; padding-left: 20px; }
+  .alert li { margin: 10px 0; }
+  .alert li .btn { margin-top: 8px; }
+  .alert code { font-family: Consolas, ui-monospace, monospace; font-size: 12.5px; background: var(--surface-2); padding: 1px 6px; border-radius: 6px; word-break: break-all; }
+  .alert .muted { color: var(--muted); font-size: 13px; }
+  .alert .x { position: absolute; top: 12px; right: 12px; width: 34px; height: 34px; border: 0; background: transparent; border-radius: 10px; color: var(--muted); display: grid; place-items: center; }
+  .alert .x:hover { background: var(--surface-2); color: var(--text); }
+  @keyframes fade { from { opacity: 0; } }
+  @keyframes pop { from { opacity: 0; transform: translateY(8px) scale(.98); } }
+
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 16px); opacity: 0; background: var(--text); color: var(--bg); padding: 11px 16px; border-radius: 12px; font-size: 14px; font-weight: 600; transition: opacity .2s, transform .2s; pointer-events: none; max-width: min(460px, calc(100% - 40px)); box-shadow: var(--shadow-lg); z-index: 100; }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  /* arrastar e soltar */
+  body.dropping::after {
+    content: "Solte aqui o link ou o arquivo .txt"; position: fixed; inset: 12px; z-index: 40; pointer-events: none;
+    display: grid; place-items: center; border: 2px dashed var(--accent); border-radius: 22px;
+    background: color-mix(in srgb, var(--accent-soft) 88%, transparent); backdrop-filter: blur(2px);
+    font: 700 20px/1.3 var(--display); color: var(--accent);
+  }
+
+  /* telas médias: prévia e opções lado a lado */
+  @media (min-width: 760px) {
+    .media { grid-template-columns: minmax(0, 1.25fr) minmax(290px, 1fr); align-items: start; }
+  }
+
+  /* telas grandes: tudo cabe na janela, sem rolar a página; só as listas rolam por dentro */
+  @media (min-width: 1100px) and (min-height: 540px) {
+    html, body { height: 100%; overflow: hidden; }
+    .app { max-width: 1680px; height: 100vh; height: 100dvh; padding: 14px 20px 18px; }
+    .top { flex-wrap: nowrap; }
+    .main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) clamp(340px, 29vw, 490px); }
+    .work { min-height: 0; }
+    .stage { flex: 1; min-height: 0; }
+    .welcome, .media { flex: 1; min-height: 0; }
+    .welcome { overflow: auto; }
+    .media { align-items: stretch; grid-template-columns: minmax(0, 1.25fr) minmax(300px, 1fr); }
+    .source, .options-panel { min-height: 0; overflow: hidden; }
+    .opts-scroll { flex: 1; min-height: 0; overflow: auto; }
+    .picker { flex: 1 1 0; min-height: 140px; }
+    .pick-list { flex: 1 1 auto; min-height: 0; max-height: none; }
+    .picker:has(#pickEmpty:not([hidden])) .pick-list { flex: 0 0 auto; }
+    .picker:has(#pickEmpty:not([hidden])) .pick-empty { flex: 1; display: grid; place-items: center; }
+    .media[data-mode="video"] .source { justify-content: center; justify-content: safe center; }
+    .media[data-mode="video"] .preview { flex: 0 1 auto; min-height: 0; }
+    .media[data-mode="video"] .thumb { flex: 0 1 auto; min-height: 120px; }
+    .queue { min-height: 0; }
+    .queue-body { flex: 1; min-height: 0; max-height: none; }
+    .empty { flex: 1; }
+    .toast { left: auto; right: 24px; transform: translateY(16px); }
+    .toast.show { transform: none; }
+  }
+  /* telas grandes mas baixas (notebooks): tudo um pouco mais compacto */
+  @media (min-width: 1100px) and (min-height: 540px) and (max-height: 760px) {
+    .app { padding-top: 10px; padding-bottom: 12px; gap: 10px; }
+    .main, .work, .media { gap: 12px; }
+    .search { padding: 12px 14px 10px; }
+    .field input, .input-row .btn { height: 44px; }
+    .search-foot { margin-top: 8px; }
+    .welcome { padding: 20px; }
+    .welcome-icon { display: none; }
+    .steps { margin-top: 16px; }
+    .source { padding: 12px; }
+    .opts-scroll { padding: 14px 16px 12px; }
+    .opts-foot { padding: 12px 16px 14px; gap: 10px; }
+    .tabs { margin-bottom: 14px; }
+    .btn.big { height: 48px; }
+    .queue-head { padding: 14px 16px 10px; }
+  }
+
+  /* celulares e janelas estreitas */
+  @media (max-width: 560px) {
+    .app { padding: 14px 12px 24px; }
+    .input-row { flex-wrap: wrap; }
+    .field { flex-basis: 100%; }
+    .input-row .btn { flex: 1; }
+    .search-foot { flex-wrap: wrap; }
+    .hint { flex-basis: 100%; }
+    .steps { grid-template-columns: 1fr; }
+    .folder-label { display: none; }
+    .folder-path { max-width: 150px; }
+    .job-thumb, .pick-thumb { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 20h14"/></svg>
+      </div>
+      <div>
+        <h1>Baixador</h1>
+        <p>YouTube em MP3 e MP4, na qualidade que você escolher</p>
+      </div>
+    </div>
+    <div class="folder" title="Pasta onde os arquivos são salvos">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+      <span class="folder-label">Salvar em</span>
+      <span class="folder-path" id="folderPath">…</span>
+      <span class="folder-sep" aria-hidden="true"></span>
+      <button class="pill" id="openFolderBtn" type="button">Abrir</button>
+      <button class="pill" id="changeFolderBtn" type="button">Alterar</button>
+    </div>
+  </header>
+
+  <div class="banners" id="banners"></div>
+
+  <main class="main">
+    <div class="work">
+      <section class="card search" aria-label="Buscar vídeo ou playlist">
+        <form class="input-row" id="searchForm" autocomplete="off">
+          <div class="field">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/></svg>
+            <label class="sr-only" for="url">Link do vídeo ou da playlist</label>
+            <input id="url" type="text" inputmode="url" spellcheck="false" placeholder="Cole o link de um vídeo ou playlist do YouTube" aria-describedby="searchMsg">
+          </div>
+          <button class="btn" type="button" id="pasteBtn" title="Colar da área de transferência">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="3" width="8" height="4" rx="1"/><path d="M16 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2"/></svg>
+            Colar
+          </button>
+          <button class="btn primary" type="submit" id="fetchBtn">Buscar</button>
+        </form>
+        <div class="search-foot">
+          <p class="hint" id="searchMsg" role="status">Ao colar um link, a busca começa sozinha. Você também pode arrastar um link ou um arquivo .txt para esta janela.</p>
+          <button class="btn small ghost" type="button" id="importBtn" title="Um link por linha. Links de playlist também valem.">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>
+            Importar lista de links (.txt)
+          </button>
+          <input type="file" id="fileInput" accept=".txt,.csv,.text,text/plain" hidden>
+        </div>
+      </section>
+
+      <div class="stage" id="stage">
+        <section class="panel welcome" id="welcome" aria-label="Como usar">
+          <div class="welcome-inner">
+            <div class="welcome-icon" aria-hidden="true">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 20h14"/></svg>
+            </div>
+            <h2>Cole um link do YouTube para começar</h2>
+            <p>Vale vídeo, playlist ou vários links de uma vez. Dica: aperte <kbd>Ctrl</kbd> + <kbd>V</kbd> em qualquer lugar desta janela.</p>
+            <ol class="steps">
+              <li><span class="step-n">1</span><b>Cole o link</b><span class="step-d">A busca começa sozinha.</span></li>
+              <li><span class="step-n">2</span><b>Escolha o formato</b><span class="step-d">MP3 para áudio, MP4 para vídeo, e a qualidade.</span></li>
+              <li><span class="step-n">3</span><b>Clique em Baixar</b><span class="step-d">Acompanhe o progresso em Downloads.</span></li>
+            </ol>
+            <p class="welcome-drop">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>
+              Para baixar muitos de uma vez, arraste para cá um arquivo .txt com um link por linha.
+            </p>
+          </div>
+        </section>
+
+        <div class="media" id="media" data-mode="video" hidden>
+          <section class="panel source" aria-label="Vídeo encontrado">
+            <div class="preview">
+              <div class="thumb">
+                <img class="thumb-bg" id="thumbBg" alt="" aria-hidden="true">
+                <img id="thumb" alt="">
+                <span class="badge-dur" id="durBadge"></span>
+              </div>
+              <div class="preview-info">
+                <div class="preview-text">
+                  <h2 id="mediaTitle"></h2>
+                  <p class="meta" id="mediaMeta"></p>
+                  <p class="pl-hint" id="plHint" hidden>
+                    Este vídeo faz parte de uma playlist.
+                    <button class="link" id="plHintBtn" type="button">Ver a playlist completa →</button>
+                  </p>
+                </div>
+                <button class="icon-btn" id="closeMedia" type="button" title="Fechar" aria-label="Fechar e buscar outro link">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+                </button>
+              </div>
+            </div>
+
+            <div class="picker" id="picker" hidden>
+              <div class="picker-bar">
+                <label class="check-all"><input type="checkbox" id="checkAll"><span id="pickCount"></span></label>
+                <div class="pick-search">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                  <input type="search" id="pickFilter" placeholder="Filtrar por título ou canal" aria-label="Filtrar vídeos">
+                </div>
+              </div>
+              <ul class="pick-list" id="pickList"></ul>
+              <p class="pick-empty" id="pickEmpty" hidden>Nenhum vídeo corresponde ao filtro.</p>
+              <p class="pick-foot">Dica: clique num vídeo e depois em outro com <kbd>Shift</kbd> para marcar todos entre eles.</p>
+            </div>
+          </section>
+
+          <section class="panel options-panel" aria-label="Formato e qualidade">
+            <div class="opts-scroll">
+              <p class="section-label" id="fmtLabel">Formato</p>
+              <div class="tabs" role="tablist" aria-labelledby="fmtLabel">
+                <button class="tab" role="tab" data-kind="mp3" type="button">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+                  MP3 <small>só áudio</small>
+                </button>
+                <button class="tab" role="tab" data-kind="mp4" type="button">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="14" height="14" rx="2"/><path d="m16 10 6-3v10l-6-3"/></svg>
+                  MP4 <small>vídeo</small>
+                </button>
+              </div>
+              <p class="section-label" id="qLabel">Qualidade</p>
+              <div class="options" id="options" role="radiogroup" aria-labelledby="qLabel"></div>
+              <p class="note" id="note"></p>
+            </div>
+            <div class="opts-foot">
+              <div class="subfolder" id="subfolderRow" hidden>
+                <label><input type="checkbox" id="useSub"> Salvar numa subpasta</label>
+                <input type="text" id="subName" maxlength="100" aria-label="Nome da subpasta" spellcheck="false">
+              </div>
+              <button class="btn primary big" id="downloadBtn" type="button">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 20h14"/></svg>
+                <span id="downloadLabel">Baixar</span>
+              </button>
+            </div>
+          </section>
+        </div>
+
+        <div class="busy-layer" aria-hidden="true">
+          <div class="busy-pill"><span class="spinner"></span><span id="busyText">Buscando…</span></div>
+        </div>
+      </div>
+    </div>
+
+    <aside class="panel queue" aria-label="Downloads">
+      <div class="queue-head" id="queueHead">
+        <div class="queue-top">
+          <h2>Downloads</h2>
+          <label class="par" title="Quantos arquivos baixar ao mesmo tempo. Ao diminuir, os que já começaram terminam normalmente.">
+            Ao mesmo tempo
+            <select id="parallel"><option value="2">2</option></select>
+          </label>
+        </div>
+        <div class="queue-sum" id="queueSum"></div>
+        <div class="overall" id="overall" hidden title="Progresso geral dos downloads desta rodada">
+          <div class="bar"><span id="overallBar"></span></div>
+          <span class="overall-pct" id="overallPct"></span>
+        </div>
+        <div class="queue-actions">
+          <button class="chip-btn" id="retryFailedBtn" type="button" hidden>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8M21 3v5h-5M21 12a9 9 0 0 1-15.5 6.2L3 16M3 21v-5h5"/></svg>
+            Repetir falhas
+          </button>
+          <button class="chip-btn danger" id="cancelAllBtn" type="button" hidden>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+            Cancelar todos
+          </button>
+          <button class="chip-btn" id="clearBtn" type="button" hidden>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
+            Limpar concluídos
+          </button>
+        </div>
+        <p class="par-warn" id="parWarn" hidden>Com muitos downloads ao mesmo tempo, o YouTube pode recusar alguns (erro 403) e o computador fica mais lento. Se der erro, volte para 2 ou 3 e use “Repetir falhas”.</p>
+      </div>
+      <div class="queue-body" id="queueBody">
+        <ul class="jobs" id="jobs" aria-live="polite"></ul>
+        <div class="empty" id="empty">
+          <div class="empty-icon" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v10m0 0-4-4m4 4 4-4"/><path d="M4 14v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
+          </div>
+          <b>Nenhum download ainda</b>
+          <span>Os arquivos que você baixar aparecem aqui, com o progresso.</span>
+        </div>
+      </div>
+      <footer class="queue-foot">Baixe apenas conteúdo que você tem direito de usar. · <span id="version"></span></footer>
+    </aside>
+  </main>
+</div>
+
+<div class="overlay" id="alertLayer" hidden>
+  <div class="alert" id="folderAlert" role="alertdialog" aria-modal="true" aria-label="Problema com a pasta de downloads"></div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const ICONS = {
+  cancel: '<path d="M18 6 6 18M6 6l12 12"/>',
+  play: '<path d="M7 4v16l13-8z"/>',
+  folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
+  retry: '<path d="M3 12a9 9 0 0 1 15.5-6.2L21 8M21 3v5h-5M21 12a9 9 0 0 1-15.5 6.2L3 16M3 21v-5h5"/>',
+};
+const ACTIVE = new Set(['queued', 'downloading', 'processing']);
+const YT_LINK = /(?:https?:\/\/)?(?:[\w-]+\.)*(?:youtube\.com|youtu\.be|youtube-nocookie\.com)\/[^\s<>"']+/gi;
+const MAX_FILE = 5 * 1024 * 1024;
+// Mesma regra do CSS: em telas grandes tudo cabe na janela e a página não rola.
+const APP_LAYOUT = window.matchMedia('(min-width: 1100px) and (min-height: 540px)');
+const DEFAULT_HINT = $('#searchMsg').textContent;
+
+const state = {
+  info: null,          // resposta de /api/info (vídeo ou playlist) ou /api/links (lista)
+  lastUrl: '',
+  kind: localStorage.getItem('kind') === 'mp4' ? 'mp4' : 'mp3',
+  choice: Object.assign({ mp3: 192, mp4: 1080 }, JSON.parse(localStorage.getItem('choice') || '{}')),
+  selected: null,      // qualidade escolhida
+  picked: new Set(),   // índices dos vídeos marcados na lista
+  rows: [],            // linhas da lista de seleção
+  lastPick: null,      // último índice clicado (para Shift+clique)
+  optEls: [],
+  jobs: new Map(),
+  jobEls: new Map(),
+  runIds: new Set(),   // downloads da rodada atual (para o progresso geral)
+  run: { done: 0, error: 0, title: '' },  // resumo dos downloads que terminaram desde o último aviso
+  loading: false,
+};
+
+// ------------------------------------------------------------------ utilidades
+async function api(path, { method, body } = {}) {
+  const res = await fetch(path, {
+    method: method || (body ? 'POST' : 'GET'),
+    headers: { 'Content-Type': 'application/json', 'X-Baixador': '1' },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw Object.assign(new Error(data.error || `Erro ${res.status}`), { data });
+  return data;
+}
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const post = (path, body) => api(path, { method: 'POST', body });
+const plural = (n, one, many) => `${n.toLocaleString('pt-BR')} ${n === 1 ? one : many}`;
+const norm = (s) => (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const countLinks = (t) => (t.match(YT_LINK) || []).length;
+const isList = () => !!state.info && state.info.type !== 'video';
+
+function fmtTime(s) {
+  if (s == null || !isFinite(s)) return '';
+  s = Math.max(0, Math.round(s));
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+  const pad = (n) => String(n).padStart(2, '0');
+  return h ? `${h}:${pad(m)}:${pad(sec)}` : `${m}:${pad(sec)}`;
+}
+function fmtSize(b) {
+  if (!b) return '';
+  const units = ['B', 'KB', 'MB', 'GB'];
+  let i = 0;
+  while (b >= 1024 && i < units.length - 1) { b /= 1024; i++; }
+  return `${b.toLocaleString('pt-BR', { maximumFractionDigits: b < 10 && i > 1 ? 1 : 0 })} ${units[i]}`;
+}
+function icon(name) {
+  return `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
+}
+let toastTimer;
+function toast(text) {
+  const el = $('#toast');
+  el.textContent = text;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 3000);
+}
+function setMsg(text, error = false) {
+  const el = $('#searchMsg');
+  el.textContent = text;
+  el.classList.toggle('error', error);
+}
+// Em telas pequenas a página rola: leva o elemento para a vista. Em telas grandes já está tudo visível.
+function reveal(el, block = 'nearest') {
+  if (!APP_LAYOUT.matches) el.scrollIntoView({ behavior: 'smooth', block });
+}
+
+// ------------------------------------------------------------------ status e pasta
+function shortPath(p) {
+  const parts = p.split(/[\\/]/).filter(Boolean);
+  return parts.length > 2 ? '…\\' + parts.slice(-2).join('\\') : p;
+}
+function setFolder(path) {
+  const el = $('#folderPath');
+  el.textContent = shortPath(path);
+  el.title = path;
+}
+// Quantos downloads ao mesmo tempo (fica salvo no config.json do programa).
+const PAR_WARN_ABOVE = 4;
+function setParallel(n, max, def) {
+  const sel = $('#parallel');
+  if (max && sel.options.length !== max) {
+    sel.innerHTML = Array.from({ length: max }, (_, i) => i + 1)
+      .map((v) => `<option value="${v}">${v}${v === def ? ' (padrão)' : ''}</option>`).join('');
+  }
+  sel.value = String(n);
+  $('#parWarn').hidden = n <= PAR_WARN_ABOVE;
+}
+$('#parallel').onchange = async (ev) => {
+  const sel = ev.target;
+  try {
+    const r = await post('/api/settings', { parallel: Number(sel.value) });
+    setParallel(r.parallel);
+    toast(r.parallel === 1 ? 'Agora: um download por vez' : `Agora: até ${r.parallel} downloads ao mesmo tempo`);
+    await poll();
+  } catch (e) {
+    toast(e.message);
+    loadStatus();  // volta a mostrar o valor que vale no programa
+  }
+};
+
+async function loadStatus() {
+  try {
+    const s = await api('/api/status');
+    setFolder(s.download_dir);
+    setParallel(s.parallel, s.parallel_max, s.parallel_default);
+    $('#version').textContent = `yt-dlp ${s.version}`;
+    const banners = [];
+    if (!s.ffmpeg) banners.push('<b>FFmpeg não encontrado.</b> Sem ele não dá para converter em MP3 nem juntar vídeo e áudio. Instale com <code>winget install Gyan.FFmpeg</code> e reabra o programa.');
+    if (!s.js_runtime) banners.push('<b>Node.js não encontrado.</b> O YouTube pode bloquear downloads sem ele. Instale com <code>winget install OpenJS.NodeJS.LTS</code> e reabra o programa.');
+    $('#banners').innerHTML = banners.map((b) => `<div class="banner">${b}</div>`).join('');
+  } catch { /* o polling mostra o aviso de servidor desligado */ }
+}
+$('#openFolderBtn').onclick = () => post('/api/folder/open').catch((e) => toast(e.message));
+async function chooseFolder() {
+  toast('Escolha a pasta na janela que abriu…');
+  try {
+    const r = await post('/api/folder/choose');
+    setFolder(r.download_dir);
+    if (r.changed) {
+      hideFolderAlert();
+      toast('Pasta alterada');
+    }
+  } catch (e) { showError(e, 'choose'); }
+}
+$('#changeFolderBtn').onclick = chooseFolder;
+
+// Pasta onde o Windows não deixa gravar (quase sempre o "Acesso controlado a pastas").
+// Abre por cima da tela e fica até ser fechado: o aviso rápido (toast) some antes de dar para ler.
+let alertReturnFocus = null;
+function showFolderAlert(d, context) {
+  const outcome = context === 'choose' ? 'A pasta não foi alterada.' : 'Nenhum vídeo foi colocado na fila.';
+  const choose = '<button class="btn small" type="button" data-act="choose">Escolher outra pasta</button>';
+  let html = `<button class="x" type="button" data-act="close" aria-label="Fechar aviso">${icon('cancel')}</button>`;
+  if (d.cfa) {
+    html += `
+      <h4>O Windows bloqueou a gravação nesta pasta</h4>
+      <p><code>${esc(d.folder)}</code> · ${outcome}</p>
+      <p>A causa provável é o <b>Acesso controlado a pastas</b>, a proteção contra ransomware do Windows.
+        Ela só deixa programas autorizados gravarem em Documentos, Imagens, Vídeos, Música e Área de Trabalho.
+        Resolva de um destes jeitos e tente de novo:</p>
+      <ol>
+        <li><b>Salvar em outra pasta</b>, por exemplo dentro de Downloads, que não é protegida.<br>${choose}</li>
+        <li><b>Autorizar o Python</b> (pede a senha de administrador). Em <i>Segurança do Windows › Proteção contra vírus e ameaças ›
+          Gerenciar a proteção contra ransomware › Permitir um aplicativo pelo Acesso controlado a pastas › Adicionar um aplicativo permitido</i>,
+          escolha o <b>python.exe</b> em <i>Aplicativos bloqueados recentemente</i> ou procure por
+          <code>${esc(d.python)}</code><br>
+          <button class="btn small" type="button" data-act="copy">Copiar caminho do Python</button>
+          <p class="muted">Isso libera qualquer programa em Python deste computador para gravar nessas pastas.</p></li>
+      </ol>`;
+  } else {
+    html += `
+      <h4>Não foi possível gravar nesta pasta</h4>
+      <p><code>${esc(d.folder)}</code> · ${esc(d.reason)}. ${outcome}</p>
+      <p>Escolha outra pasta e tente de novo.<br>${choose}</p>`;
+  }
+  const layer = $('#alertLayer');
+  const el = $('#folderAlert');
+  if (layer.hidden) alertReturnFocus = document.activeElement;
+  el.innerHTML = html;
+  layer.hidden = false;
+  el.querySelector('[data-act="choose"]')?.focus();
+  el.onclick = async (ev) => {
+    const act = ev.target.closest('[data-act]')?.dataset.act;
+    if (act === 'close') hideFolderAlert();
+    if (act === 'choose') chooseFolder();
+    if (act === 'copy') {
+      try { await navigator.clipboard.writeText(d.python); toast('Caminho copiado'); }
+      catch { toast('Não deu para copiar. Selecione o caminho e copie com Ctrl+C.'); }
+    }
+  };
+}
+function hideFolderAlert() {
+  const layer = $('#alertLayer');
+  if (layer.hidden) return;
+  layer.hidden = true;
+  if (alertReturnFocus?.isConnected) alertReturnFocus.focus();
+  alertReturnFocus = null;
+}
+function showError(e, context) {
+  if (e.data?.code === 'folder_blocked') showFolderAlert(e.data, context);
+  else toast(e.message);
+}
+$('#alertLayer').addEventListener('click', (ev) => { if (ev.target === ev.currentTarget) hideFolderAlert(); });
+document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && !$('#alertLayer').hidden) hideFolderAlert(); });
+
+// ------------------------------------------------------------------ busca e importação
+function setBusy(on, text) {
+  state.loading = on;
+  const btn = $('#fetchBtn');
+  btn.disabled = on;
+  $('#importBtn').disabled = on;
+  btn.innerHTML = on ? '<span class="spinner"></span> Buscando' : 'Buscar';
+  $('#stage').classList.toggle('busy', on);
+  if (text) {
+    setMsg(text);
+    $('#busyText').textContent = text;
+  }
+}
+
+function showInfo(info) {
+  state.info = info;
+  renderMedia();
+  if (info) reveal($('#media'));
+}
+
+async function fetchInfo({ playlist = false, url = null } = {}) {
+  url = (url ?? $('#url').value).trim();
+  if (!url) { setMsg('Cole o link de um vídeo ou playlist do YouTube.', true); $('#url').focus(); return; }
+  if (countLinks(url) > 1) return importText(url, 'Links colados');
+  if (state.loading) return;
+  setBusy(true, playlist ? 'Carregando a playlist…' : 'Buscando informações… (pode levar alguns segundos)');
+  try {
+    const info = await post('/api/info', { url, playlist });
+    state.lastUrl = url;
+    showInfo(info);
+    setMsg(info.type === 'playlist'
+      ? `Playlist com ${plural(info.count, 'vídeo', 'vídeos')}. Todos já estão marcados: desmarque os que não quiser.`
+      : 'Pronto! Escolha o formato e a qualidade.');
+  } catch (e) {
+    showInfo(null);
+    setMsg(e.message, true);
+  } finally {
+    setBusy(false);
+  }
+}
+
+async function importText(text, name) {
+  if (state.loading) return;
+  const n = countLinks(text) || text.split(/\r?\n/).filter((l) => l.trim()).length;
+  setBusy(true, `Lendo ${plural(n, 'link', 'links')}… (listas grandes levam alguns segundos)`);
+  try {
+    const info = await post('/api/links', { text, name });
+    $('#url').value = '';
+    showInfo(info);
+    const ok = info.entries.filter((e) => e.ok).length;
+    const bad = info.count - ok;
+    let msg = `${plural(ok, 'vídeo pronto', 'vídeos prontos')} para baixar`;
+    if (bad) msg += ` · ${plural(bad, 'indisponível', 'indisponíveis')} (desmarcado${bad > 1 ? 's' : ''})`;
+    setMsg(msg + '.');
+  } catch (e) {
+    setMsg(e.message, true);
+  } finally {
+    setBusy(false);
+  }
+}
+
+async function importFile(file) {
+  if (!file) return;
+  if (file.size > MAX_FILE) { setMsg('Arquivo grande demais (máximo de 5 MB).', true); return; }
+  const text = await file.text();
+  await importText(text, file.name.replace(/\.[^.]+$/, '') || 'Lista de links');
+}
+
+$('#searchForm').onsubmit = (e) => { e.preventDefault(); fetchInfo(); };
+$('#url').addEventListener('paste', (e) => {
+  const text = e.clipboardData?.getData('text') || '';
+  if (countLinks(text) > 1) {  // vários links colados de uma vez viram uma lista
+    e.preventDefault();
+    importText(text, 'Links colados');
+    return;
+  }
+  setTimeout(() => { if (countLinks($('#url').value)) fetchInfo(); }, 0);
+});
+// Ctrl+V em qualquer lugar da janela (fora dos campos de texto) também busca o link.
+document.addEventListener('paste', (e) => {
+  const t = e.target;
+  if (t instanceof Element && t.closest('input, textarea, select, [contenteditable]')) return;
+  if (!$('#alertLayer').hidden) return;
+  const text = (e.clipboardData?.getData('text') || '').trim();
+  if (!text) return;
+  e.preventDefault();
+  if (countLinks(text) > 1) { importText(text, 'Links colados'); return; }
+  $('#url').value = text;
+  fetchInfo();
+});
+$('#pasteBtn').onclick = async () => {
+  try {
+    const text = (await navigator.clipboard.readText()).trim();
+    if (!text) { toast('A área de transferência está vazia'); return; }
+    if (countLinks(text) > 1) { importText(text, 'Links colados'); return; }
+    $('#url').value = text;
+    fetchInfo();
+  } catch {
+    $('#url').focus();
+    toast('Use Ctrl+V para colar');
+  }
+};
+$('#importBtn').onclick = () => $('#fileInput').click();
+$('#fileInput').onchange = async (e) => {
+  const file = e.target.files[0];
+  e.target.value = '';  // permite importar o mesmo arquivo de novo
+  await importFile(file);
+};
+// arrastar e soltar: arquivo .txt ou link
+document.addEventListener('dragover', (e) => { e.preventDefault(); document.body.classList.add('dropping'); });
+document.addEventListener('dragleave', (e) => { if (!e.relatedTarget) document.body.classList.remove('dropping'); });
+document.addEventListener('drop', (e) => {
+  e.preventDefault();
+  document.body.classList.remove('dropping');
+  if (e.dataTransfer.files.length) { importFile(e.dataTransfer.files[0]); return; }
+  const text = (e.dataTransfer.getData('text/uri-list') || e.dataTransfer.getData('text/plain') || '').trim();
+  if (!text) return;
+  if (countLinks(text) > 1) { importText(text, 'Links arrastados'); return; }
+  $('#url').value = text.split('\n')[0].trim();
+  fetchInfo();
+});
+
+// ------------------------------------------------------------------ prévia
+function renderMedia() {
+  const info = state.info;
+  const media = $('#media');
+  media.hidden = !info;
+  $('#welcome').hidden = !!info;
+  if (!info) return;
+  const list = isList();
+  media.dataset.mode = list ? 'list' : 'video';
+  for (const img of [$('#thumb'), $('#thumbBg')]) {
+    img.removeAttribute('src');  // não mostra a miniatura anterior enquanto a nova carrega
+    if (info.thumbnail) img.src = info.thumbnail;
+  }
+  const available = list ? info.entries.filter((e) => e.ok).length : 0;
+  const badge = $('#durBadge');
+  badge.textContent = list ? plural(available, 'vídeo', 'vídeos') : fmtTime(info.duration);
+  badge.hidden = !badge.textContent;
+  const title = info.type === 'list' ? `Lista: ${info.title}` : info.title;
+  $('#mediaTitle').textContent = title;
+  $('#mediaTitle').title = title;
+
+  const meta = [];
+  if (info.type === 'list') {
+    const bad = info.count - available;
+    meta.push(plural(available, 'vídeo encontrado', 'vídeos encontrados'));
+    if (bad) meta.push(plural(bad, 'indisponível', 'indisponíveis'));
+    if (info.duplicates) meta.push(plural(info.duplicates, 'repetido removido', 'repetidos removidos'));
+    if (info.ignored) meta.push(plural(info.ignored, 'linha sem link ignorada', 'linhas sem link ignoradas'));
+  } else {
+    if (info.channel) meta.push(info.channel);
+    if (list && info.duration) meta.push(`${fmtTime(info.duration)} no total`);
+  }
+  $('#mediaMeta').textContent = meta.join(' · ');
+  $('#plHint').hidden = !(info.type === 'video' && info.in_playlist);
+
+  $('#picker').hidden = !list;
+  $('#subfolderRow').hidden = !list;
+  if (!list) state.picked = new Set();
+  if (list) {
+    state.picked = new Set(info.entries.map((e, i) => (e.ok ? i : -1)).filter((i) => i >= 0));
+    state.lastPick = null;
+    $('#pickFilter').value = '';
+    renderPicker();
+    const pref = localStorage.getItem(`sub-${info.type}`);
+    $('#useSub').checked = pref != null ? pref === '1' : info.type === 'playlist';
+    $('#subName').value = info.title;
+    $('#subName').disabled = !$('#useSub').checked;
+  }
+  renderTabs();
+}
+$('#plHintBtn').onclick = () => fetchInfo({ playlist: true, url: state.lastUrl });
+$('#closeMedia').onclick = () => {
+  showInfo(null);
+  $('#url').value = '';
+  setMsg(DEFAULT_HINT);
+  $('#url').focus();
+};
+
+// ------------------------------------------------------------------ seleção de vídeos
+function renderPicker() {
+  const ul = $('#pickList');
+  state.rows = state.info.entries.map((e, i) => {
+    const li = document.createElement('li');
+    li.className = e.ok ? 'pick' : 'pick bad';
+    li.innerHTML = `<label><input type="checkbox"><span class="pick-n"></span><span class="pick-thumb"><img alt="" loading="lazy"></span><span class="pick-text"><span class="pick-title"></span><span class="pick-meta"></span></span></label>`;
+    const cb = li.querySelector('input');
+    cb.checked = state.picked.has(i);
+    cb.disabled = !e.ok;
+    li.querySelector('.pick-n').textContent = i + 1;
+    const img = li.querySelector('img');
+    if (e.thumbnail) img.src = e.thumbnail; else img.remove();
+    li.querySelector('.pick-title').textContent = e.title;
+    li.querySelector('.pick-title').title = e.title;
+    li.querySelector('.pick-meta').textContent = e.ok
+      ? [e.channel, fmtTime(e.duration)].filter(Boolean).join(' · ') || e.url
+      : e.error || 'Indisponível';
+    cb.addEventListener('click', (ev) => onPick(i, cb.checked, ev.shiftKey));
+    return { i, li, cb, entry: e, text: norm(`${e.title} ${e.channel}`) };
+  });
+  ul.replaceChildren(...state.rows.map((r) => r.li));
+  ul.scrollTop = 0;
+  updatePickCount();
+}
+
+function setPicked(row, on) {
+  row.cb.checked = on;
+  if (on) state.picked.add(row.i); else state.picked.delete(row.i);
+}
+
+function onPick(i, checked, shift) {
+  if (shift && state.lastPick != null && state.lastPick !== i) {
+    const [a, b] = i > state.lastPick ? [state.lastPick, i] : [i, state.lastPick];
+    for (let k = a; k <= b; k++) {
+      const row = state.rows[k];
+      if (row.entry.ok && !row.li.hidden) setPicked(row, checked);
+    }
+  } else {
+    setPicked(state.rows[i], checked);
+  }
+  state.lastPick = i;
+  updatePickCount();
+}
+
+function updatePickCount() {
+  const okRows = state.rows.filter((r) => r.entry.ok);
+  const visible = state.rows.filter((r) => !r.li.hidden);
+  const visibleOk = visible.filter((r) => r.entry.ok);
+  const checkedVisible = visibleOk.filter((r) => state.picked.has(r.i)).length;
+  const all = $('#checkAll');
+  all.checked = visibleOk.length > 0 && checkedVisible === visibleOk.length;
+  all.indeterminate = checkedVisible > 0 && checkedVisible < visibleOk.length;
+  all.disabled = visibleOk.length === 0;
+  const filtering = $('#pickFilter').value.trim() !== '';
+  let text = `${state.picked.size.toLocaleString('pt-BR')} de ${plural(okRows.length, 'selecionado', 'selecionados')}`;
+  if (filtering) text += ` · ${visible.length.toLocaleString('pt-BR')} no filtro`;
+  $('#pickCount').textContent = text;
+  $('#pickEmpty').hidden = !filtering || visible.length > 0;
+  updateOptionSizes();
+  updateFooter();
+}
+
+$('#checkAll').addEventListener('change', (e) => {
+  for (const row of state.rows) if (row.entry.ok && !row.li.hidden) setPicked(row, e.target.checked);
+  updatePickCount();
+});
+$('#pickFilter').addEventListener('input', (e) => {
+  const q = norm(e.target.value.trim());
+  for (const row of state.rows) row.li.hidden = q !== '' && !row.text.includes(q);
+  state.lastPick = null;
+  updatePickCount();
+});
+$('#useSub').addEventListener('change', (e) => {
+  $('#subName').disabled = !e.target.checked;
+  if (state.info) localStorage.setItem(`sub-${state.info.type}`, e.target.checked ? '1' : '0');
+  if (e.target.checked) $('#subName').focus();
+});
+
+// ------------------------------------------------------------------ formato e qualidade
+function renderTabs() {
+  document.querySelectorAll('.tab').forEach((t) => t.setAttribute('aria-selected', String(t.dataset.kind === state.kind)));
+  renderOptions();
+}
+document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => {
+  state.kind = t.dataset.kind;
+  localStorage.setItem('kind', state.kind);
+  renderTabs();
+}));
+
+// Tamanho estimado. Em listas, soma os vídeos marcados (só dá para calcular no MP3 e se todos têm duração).
+function optionSize(o) {
+  const info = state.info;
+  if (info.type === 'video') return o.size;
+  if (state.kind !== 'mp3' || !state.picked.size) return null;
+  let total = 0;
+  for (const i of state.picked) {
+    const d = info.entries[i].duration;
+    if (!d) return null;
+    total += d;
+  }
+  return total * o.q * 125;
+}
+function updateOptionSizes() {
+  for (const { o, el } of state.optEls) {
+    const size = optionSize(o);
+    el.textContent = size ? `≈ ${fmtSize(size)}` : ' ';
+  }
+}
+
+function renderOptions() {
+  const info = state.info;
+  const opts = state.kind === 'mp3' ? info.audio : info.video;
+  const wrap = $('#options');
+  wrap.replaceChildren();
+  state.optEls = [];
+  if (!opts.length) {
+    wrap.innerHTML = '<p class="note">Nenhuma resolução de vídeo disponível para este link.</p>';
+    state.selected = null;
+    updateFooter();
+    return;
+  }
+  // escolha salva; se não existir neste vídeo, a maior abaixo dela
+  let sel = state.choice[state.kind];
+  if (!opts.some((o) => o.q === sel)) sel = (opts.find((o) => o.q <= sel) || opts[opts.length - 1]).q;
+  state.selected = sel;
+
+  for (const o of opts) {
+    const label = document.createElement('label');
+    label.className = 'opt';
+    const input = document.createElement('input');
+    input.type = 'radio'; input.name = 'quality'; input.value = o.q; input.checked = o.q === sel;
+    input.onchange = () => {
+      state.selected = o.q;
+      state.choice[state.kind] = o.q;
+      localStorage.setItem('choice', JSON.stringify(state.choice));
+      updateFooter();
+    };
+    const main = document.createElement('span');
+    main.className = 'opt-main';
+    main.textContent = o.label;
+    if (o.fps > 30) { const s = document.createElement('small'); s.textContent = `${o.fps}fps`; main.append(s); }
+    const tag = document.createElement('span');
+    tag.className = 'opt-tag';
+    tag.textContent = o.tag || ' ';
+    const size = document.createElement('span');
+    size.className = 'opt-size';
+    label.append(input, main, tag, size);
+    if (o.rec) {
+      const rec = document.createElement('span');
+      rec.className = 'rec';
+      rec.textContent = 'Recomendado';
+      label.append(rec);
+    }
+    wrap.append(label);
+    state.optEls.push({ o, el: size });
+  }
+  updateOptionSizes();
+  updateFooter();
+}
+
+function updateFooter() {
+  const info = state.info;
+  if (!info) return;
+  const q = state.selected;
+  const fmt = state.kind.toUpperCase();
+  const list = isList();
+  const n = state.picked.size;
+  let label;
+  if (q == null) {
+    label = 'Nenhuma qualidade disponível';
+  } else {
+    const unit = state.kind === 'mp3' ? `${q} kbps` : `${q}p`;
+    label = `Baixar ${fmt} · ${unit}`;
+    if (list) label = n ? `Baixar ${plural(n, 'vídeo', 'vídeos')} em ${fmt} · ${unit}` : 'Marque ao menos um vídeo';
+  }
+  $('#downloadLabel').textContent = label;
+  $('#downloadBtn').disabled = q == null || (list && n === 0);
+
+  let note;
+  if (state.kind === 'mp3') {
+    note = info.source_kbps ? `O áudio original deste vídeo tem cerca de ${info.source_kbps} kbps. ` : '';
+    note += 'Em MP3, 192 kbps já preserva a qualidade do áudio do YouTube. Acima disso o arquivo fica maior, sem ganho perceptível.';
+    if (list && state.optEls.some(({ o }) => optionSize(o))) note += ' Os tamanhos são o total estimado dos vídeos marcados.';
+  } else if (list) {
+    note = 'Se algum vídeo não tiver a resolução escolhida, ele é baixado na maior resolução abaixo dela.';
+  } else {
+    note = 'Os tamanhos são estimativas. Resoluções mais altas ocupam bem mais espaço.';
+  }
+  $('#note').textContent = note;
+}
+
+// ------------------------------------------------------------------ baixar
+async function startDownload(items, kind, quality, subfolder = '') {
+  const r = await post('/api/download', { items, kind, quality, subfolder });
+  await poll();
+  return r.jobs.length;
+}
+$('#downloadBtn').onclick = async () => {
+  const info = state.info;
+  if (!info || state.selected == null) return;
+  const list = isList();
+  const entries = list
+    ? [...state.picked].sort((a, b) => a - b).map((i) => info.entries[i])
+    : [info];
+  const items = entries.map((e) => ({ url: e.url, title: e.title, thumbnail: e.thumbnail }));
+  const subfolder = list && $('#useSub').checked ? $('#subName').value.trim() : '';
+  const btn = $('#downloadBtn');
+  btn.disabled = true;
+  try {
+    const n = await startDownload(items, state.kind, state.selected, subfolder);
+    hideFolderAlert();
+    $('#queueBody').scrollTo({ top: 0, behavior: 'smooth' });  // os pedidos novos entram no topo da lista
+    if (n > 1) {
+      toast(`${plural(n, 'vídeo adicionado', 'vídeos adicionados')} à fila${subfolder ? ` · pasta “${subfolder}”` : ''}`);
+      reveal($('#queueHead'), 'start');
+    } else {
+      toast('Download iniciado');
+    }
+  } catch (e) {
+    showError(e, 'download');
+  } finally {
+    updateFooter();
+  }
+};
+
+// ------------------------------------------------------------------ fila de downloads
+function statusText(j) {
+  switch (j.status) {
+    case 'queued': return 'Na fila';
+    case 'downloading': {
+      if (!j.percent && !j.speed) return j.stage || 'Preparando…';
+      return j.stage || 'Baixando';
+    }
+    case 'processing': return j.stage || 'Processando…';
+    case 'done': return `Concluído${j.size ? ' · ' + fmtSize(j.size) : ''}`;
+    case 'error': return j.error || 'Falhou';
+    case 'cancelled': return 'Cancelado';
+    default: return j.status;
+  }
+}
+// Percentual, velocidade e tempo restante (ao lado da barra de progresso).
+function progressText(j) {
+  if (j.status !== 'downloading' || (!j.percent && !j.speed)) return '';
+  const parts = [`${Math.floor(j.percent)}%`];
+  if (j.speed) parts.push(`${fmtSize(j.speed)}/s`);
+  if (j.eta != null) parts.push(`faltam ${fmtTime(j.eta)}`);
+  return parts.join(' · ');
+}
+
+function actionButton(name, label, handler, cls = '') {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = `icon-btn ${cls}`;
+  b.title = label;
+  b.setAttribute('aria-label', label);
+  b.innerHTML = icon(name);
+  b.onclick = async () => {
+    b.disabled = true;
+    try { await handler(); } catch (e) { toast(e.message); } finally { b.disabled = false; }
+  };
+  return b;
+}
+
+const retryItem = (j) => ({ url: j.url, title: j.title, thumbnail: j.thumbnail });
+const removeJob = async (j) => { await api(`/api/jobs/${j.id}`, { method: 'DELETE' }); removeJobEl(j.id); };
+
+function renderActions(el, j) {
+  const box = el.querySelector('.job-actions');
+  box.replaceChildren();
+  if (ACTIVE.has(j.status)) {
+    box.append(actionButton('cancel', 'Cancelar', async () => { await post(`/api/jobs/${j.id}/cancel`); poll(); }));
+    return;
+  }
+  if (j.status === 'done') {
+    box.append(
+      actionButton('play', 'Abrir arquivo', () => post(`/api/jobs/${j.id}/open`), 'go'),
+      actionButton('folder', 'Mostrar na pasta', () => post(`/api/jobs/${j.id}/reveal`)),
+    );
+  } else {
+    box.append(actionButton('retry', 'Tentar de novo', async () => {
+      await startDownload([retryItem(j)], j.kind, j.quality, j.subfolder);
+      await removeJob(j);
+    }, 'go'));
+  }
+  box.append(actionButton('trash', 'Remover da lista', () => removeJob(j)));
+}
+
+function renderJob(j) {
+  let el = state.jobEls.get(j.id);
+  if (!el) {
+    el = document.createElement('li');
+    el.className = 'job';
+    el.innerHTML = `
+      <div class="job-thumb"><img alt="" loading="lazy"></div>
+      <div class="job-body">
+        <div class="job-title"></div>
+        <div class="job-line"><span class="fmt"></span><span class="job-q"></span><span aria-hidden="true">·</span><span class="job-status"></span></div>
+        <div class="job-progress"><div class="bar"><span></span></div><span class="job-pct"></span></div>
+      </div>
+      <div class="job-actions"></div>`;
+    el.querySelector('.fmt').textContent = j.kind.toUpperCase();
+    el.querySelector('.fmt').classList.add(j.kind);
+    state.jobEls.set(j.id, el);
+    $('#jobs').prepend(el);
+  }
+  const img = el.querySelector('img');
+  if (j.thumbnail && img.getAttribute('src') !== j.thumbnail) img.src = j.thumbnail;
+  const title = j.title || j.url;
+  const titleEl = el.querySelector('.job-title');
+  if (titleEl.textContent !== title) { titleEl.textContent = title; titleEl.title = title; }
+  el.querySelector('.job-q').textContent = j.label;
+  const statusEl = el.querySelector('.job-status');
+  const status = statusText(j);
+  const progress = progressText(j);
+  statusEl.textContent = status;
+  statusEl.title = j.status === 'done' && j.filename ? (j.subfolder ? `${j.subfolder}\\${j.filename}` : j.filename) : status;
+  const pctEl = el.querySelector('.job-pct');
+  pctEl.textContent = progress;
+  pctEl.title = progress;
+  el.querySelector('.bar span').style.width = `${j.status === 'processing' ? 100 : (j.percent || 0)}%`;
+  if (el.dataset.status !== j.status) {
+    el.dataset.status = j.status;
+    renderActions(el, j);
+  }
+}
+
+function removeJobEl(id) {
+  state.jobEls.get(id)?.remove();
+  state.jobEls.delete(id);
+  state.jobs.delete(id);
+  updateQueueHead();
+}
+
+function updateQueueHead() {
+  const c = { running: 0, queued: 0, done: 0, error: 0, cancelled: 0 };
+  for (const j of state.jobs.values()) {
+    if (j.status === 'downloading' || j.status === 'processing') c.running++;
+    else if (j.status in c) c[j.status]++;
+  }
+  const parts = [];
+  if (c.running) parts.push(`${c.running} baixando`);
+  if (c.queued) parts.push(`${c.queued} na fila`);
+  if (c.done) parts.push(plural(c.done, 'concluído', 'concluídos'));
+  if (c.error) parts.push(`${c.error} com falha`);
+  if (c.cancelled) parts.push(plural(c.cancelled, 'cancelado', 'cancelados'));
+  $('#queueSum').textContent = parts.join(' · ');
+  $('#cancelAllBtn').hidden = c.running + c.queued < 2;
+  $('#retryFailedBtn').hidden = c.error === 0;
+  $('#clearBtn').hidden = c.done + c.error + c.cancelled === 0;
+  $('#empty').hidden = state.jobs.size > 0;
+
+  // progresso geral da rodada (só quando há mais de um download nela)
+  let sum = 0, total = 0;
+  for (const id of state.runIds) {
+    const j = state.jobs.get(id);
+    if (!j || j.status === 'cancelled') continue;
+    total++;
+    if (!ACTIVE.has(j.status)) sum += 100;
+    else if (j.status === 'processing') sum += Math.max(j.percent || 0, 96);
+    else sum += j.percent || 0;
+  }
+  const showOverall = c.running + c.queued > 0 && total > 1;
+  $('#overall').hidden = !showOverall;
+  if (showOverall) {
+    const pct = Math.min(100, Math.floor(sum / total));
+    $('#overallBar').style.width = `${pct}%`;
+    $('#overallPct').textContent = `${pct}%`;
+  }
+}
+
+// Avisa quando a fila termina (um aviso por rodada, não um por vídeo).
+function trackFinish(prev, j) {
+  if (!prev || !ACTIVE.has(prev.status) || ACTIVE.has(j.status)) return;
+  if (j.status === 'done') { state.run.done++; state.run.title = j.title; }
+  if (j.status === 'error') state.run.error++;
+}
+function flushRunToast() {
+  const { done, error, title } = state.run;
+  if (done + error === 0) return;
+  if (done + error === 1) toast(done ? `Concluído: ${title}` : 'O download falhou. Veja o motivo na lista.');
+  else toast(`Downloads finalizados: ${plural(done, 'concluído', 'concluídos')}${error ? `, ${error} com falha` : ''}`);
+  state.run = { done: 0, error: 0, title: '' };
+}
+
+$('#clearBtn').onclick = async () => {
+  try { await post('/api/jobs/clear'); await poll(); } catch (e) { toast(e.message); }
+};
+$('#cancelAllBtn').onclick = async () => {
+  try {
+    const r = await post('/api/jobs/cancel-all');
+    toast(`${plural(r.cancelled, 'download cancelado', 'downloads cancelados')}`);
+    await poll();
+  } catch (e) { toast(e.message); }
+};
+$('#retryFailedBtn').onclick = async () => {
+  const failed = [...state.jobs.values()].filter((j) => j.status === 'error');
+  // agrupa por formato, qualidade e pasta para repetir cada grupo de uma vez
+  const groups = new Map();
+  for (const j of failed) {
+    const key = `${j.kind}|${j.quality}|${j.subfolder || ''}`;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(j);
+  }
+  try {
+    for (const group of groups.values()) {
+      const f = group[0];
+      await startDownload(group.map(retryItem), f.kind, f.quality, f.subfolder);
+      await Promise.all(group.map(removeJob));
+    }
+    hideFolderAlert();
+    toast(`${plural(failed.length, 'download voltou', 'downloads voltaram')} para a fila`);
+  } catch (e) { showError(e, 'download'); }
+};
+
+let pollTimer;
+let offline = false;
+function schedulePoll(ms) { clearTimeout(pollTimer); pollTimer = setTimeout(poll, ms); }
+async function poll() {
+  try {
+    const { jobs, parallel } = await api('/api/jobs');
+    if (offline) { offline = false; $('#banners').querySelector('.err')?.remove(); loadStatus(); }
+    // acompanha a mudança feita em outra aba (sem atrapalhar quem está escolhendo agora)
+    const sel = $('#parallel');
+    if (parallel && document.activeElement !== sel && sel.value !== String(parallel)) setParallel(parallel);
+    const ids = new Set(jobs.map((j) => j.id));
+    for (const id of [...state.jobEls.keys()]) if (!ids.has(id)) removeJobEl(id);
+    // Início de uma rodada (ou página aberta no meio dela): inclui também os já terminados
+    // do mesmo pedido, criados junto com os que ainda estão ativos.
+    if (!state.runIds.size) {
+      const since = jobs.reduce((m, j) => (ACTIVE.has(j.status) ? Math.min(m, j.created) : m), Infinity) - 2;
+      if (since !== Infinity) for (const j of jobs) if (j.created >= since) state.runIds.add(j.id);
+    }
+    for (const j of jobs) {
+      trackFinish(state.jobs.get(j.id), j);
+      state.jobs.set(j.id, j);
+      renderJob(j);
+      if (ACTIVE.has(j.status)) state.runIds.add(j.id);
+    }
+    // mantém a ordem do servidor (pedido mais novo no topo, playlist na ordem original)
+    const list = $('#jobs');
+    const wanted = jobs.map((j) => state.jobEls.get(j.id));
+    if (wanted.some((el, i) => list.children[i] !== el)) list.append(...wanted);
+    const active = jobs.filter((j) => ACTIVE.has(j.status)).length;
+    if (!active) state.runIds.clear();
+    updateQueueHead();
+    if (!active) flushRunToast();
+    document.title = active ? `(${active}) Baixando… · Baixador` : 'Baixador do YouTube';
+    schedulePoll(active ? 700 : 4000);
+  } catch {
+    if (!offline) {
+      offline = true;
+      $('#banners').insertAdjacentHTML('afterbegin', '<div class="banner err"><b>O programa foi fechado.</b> Abra o <code>iniciar.bat</code> de novo para continuar.</div>');
+    }
+    schedulePoll(3000);
+  }
+}
+
+loadStatus();
+poll();
+$('#url').focus();
+</script>
+</body>
+</html>
